@@ -245,6 +245,8 @@ export async function runMarket({ dir, fetchImpl = fetch, key = process.env.POKE
     log('Dry run: no POKEINVEST_KEY, so PokeInvest was not called and nothing was saved.');
     return { checked: 0, planned: plan.length, calls, dry: true };
   }
+  key = String(key).replace(/^["'\s]+|["'\s]+$/g, '');
+  log(`Key loaded (${key.length} characters).`);
   const headers = { 'X-API-Key': key };
   const iso = new Date(now).toISOString();
   let checked = 0;
