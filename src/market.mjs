@@ -246,7 +246,7 @@ export async function runMarket({ dir, fetchImpl = fetch, key = process.env.POKE
     return { checked: 0, planned: plan.length, calls, dry: true };
   }
   key = String(key).replace(/^["'\s]+|["'\s]+$/g, '');
-  log(`Key loaded (${key.length} characters).`);
+  log(`Key loaded (${key.length} characters, ${key.startsWith('pk_live_') ? 'starts with pk_live_ as expected' : 'does NOT start with pk_live_'}).`);
   const headers = { 'X-API-Key': key };
   const iso = new Date(now).toISOString();
   let checked = 0;
