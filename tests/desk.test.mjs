@@ -88,7 +88,7 @@ test('robots rules: our group, then *, longest match wins', () => {
   assert.ok(robotsAllows(r, '/en/News'));
   assert.ok(!robotsAllows(r, '/admin/x'));
   assert.ok(robotsAllows(r, '/Files/public/a'));
-  const ours = parseRobots('User-agent: *\nDisallow:\n\nUser-agent: CardCrestNewsDesk\nDisallow: /');
+  const ours = parseRobots('User-agent: *\nDisallow:\n\nUser-agent: FoilzNewsDesk\nDisallow: /');
   assert.ok(!robotsAllows(ours, '/feed'));
   assert.ok(robotsAllows(parseRobots(''), '/anything'));
 });
@@ -138,7 +138,7 @@ test('dry run without a key: reads sources politely, sends and saves nothing', a
   const r = await runDesk({ dir, fetchImpl: f, client: null, now: NOW, sleep: noSleep, sources: SOURCES, log: (l) => lines.push(l) });
   assert.equal(r.dry, true);
   assert.ok(r.stories >= 4);
-  assert.ok(f.calls.every((c) => c.ua.startsWith('CardCrestNewsDesk/')));
+  assert.ok(f.calls.every((c) => c.ua.startsWith('FoilzNewsDesk/')));
   assert.ok(lines.some((l) => /Old story/.test(l)) === false, 'first run skips stories older than a week');
   await assert.rejects(fs.readFile(path.join(dir, 'docs/feed.json')));
 });

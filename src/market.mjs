@@ -10,7 +10,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const UA = 'CardCrestNewsDesk/1.0 (collector news app; facts only, links back to sources)';
+const UA = 'FoilzNewsDesk/1.0 (collector news app; facts only, links back to sources)';
 const TCGDEX = 'https://api.tcgdex.net/v2/en';
 const PI = 'https://www.pokeinvest.io/api';
 

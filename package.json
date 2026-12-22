@@ -1,7 +1,7 @@
 {
   "name": "cardcrest-news",
   "private": true,
-  "description": "CardCrest's own card news and Discover lists, published as files the app reads.",
+  "description": "Foilz's own card news and Discover lists, published as files the app reads.",
   "type": "module",
   "scripts": {
     "desk": "node src/run.mjs",

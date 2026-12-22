@@ -1,7 +1,7 @@
 // Polite fetching: an honest name, robots.txt respected, one page per source per run, short timeouts.
 
-export const USER_AGENT = 'CardCrestNewsDesk/1.0 (collector news app; facts only, links back to sources)';
-const AGENT_TOKEN = 'cardcrestnewsdesk';
+export const USER_AGENT = 'FoilzNewsDesk/1.0 (collector news app; facts only, links back to sources)';
+const AGENT_TOKEN = 'foilznewsdesk';
 
 /**
  * Reads robots.txt into the rules that apply to us: our own group if there is one, else the `*` group.

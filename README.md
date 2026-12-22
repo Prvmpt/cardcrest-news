@@ -1,12 +1,12 @@
-# CardCrest news desk
+# Foilz news desk
 
 Two jobs live here: the news desk (every 2 hours) and the Discover lists (every Monday).
 
-CardCrest's own card news. Every 2 hours a GitHub job reads a few approved public sources, Claude
-sorts the new stories into facts and writes a short post in CardCrest's own words, and the job
+Foilz's own card news. Every 2 hours a GitHub job reads a few approved public sources, Claude
+sorts the new stories into facts and writes a short post in Foilz's own words, and the job
 publishes one feed file that the app reads: `docs/feed.json`, served by GitHub Pages.
 
-Plan and costs: the Claude Doc "CardCrest: our own news".
+Plan and costs: the Claude Doc "Foilz: our own news".
 
 ## How a run works
 

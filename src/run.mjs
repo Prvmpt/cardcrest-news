@@ -222,7 +222,7 @@ export function feedOf(posts, iso) {
 
 /** A page you can read on GitHub to check the posts. */
 export function reviewOf(posts, iso) {
-  const lines = [`# CardCrest news: latest posts`, '', `Updated ${iso.slice(0, 16).replace('T', ' ')} UTC. Newest first.`, ''];
+  const lines = [`# Foilz news: latest posts`, '', `Updated ${iso.slice(0, 16).replace('T', ' ')} UTC. Newest first.`, ''];
   for (const p of posts.slice(0, 40)) {
     const when = p.date ? ` · ${whenText(p.date)}` : '';
     const flags = [p.changed ? 'date changed' : '', p.datesDiffer ? 'sources give different dates' : '', p.region ? p.region : ''].filter(Boolean).join(', ');
