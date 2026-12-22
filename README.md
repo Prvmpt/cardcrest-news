@@ -64,9 +64,11 @@ npm run desk      # real sources; spends only if ANTHROPIC_API_KEY is set
   half that or less.
 - **Good to grade:** cards up to $60 raw with fewer than 500 PSA 10s, a PSA 10 rate of at least 20%,
   and a PSA 10 price of at least twice raw plus about $25 for grading.
-- **Hidden gems:** illustration rare or rarer cards up to $25 raw with 300 or fewer PSA-graded copies.
+- **Hidden gems:** rare cards with 300 or fewer PSA-graded copies, priced from $3 up to a limit that
+  rises with rarity: $50 for illustration rares, $200 for special illustration rares, $300 for hyper,
+  secret and gold cards.
 
 Cards: rare cards (illustration, hyper and secret rarities) from printed sets of the last 3 years,
-from TCGdex. The 120 most valuable plus 80 affordable ones are checked, 2 PokeInvest calls each.
+from TCGdex. The 100 most valuable plus 100 within their Hidden gems price limit are checked, 2 PokeInvest calls each.
 Prices and PSA counts come from PokeInvest and need the `POKEINVEST_KEY` secret. The app must show
 "Prices by PokeInvest" with a link wherever these numbers appear.

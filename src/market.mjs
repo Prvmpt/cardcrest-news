@@ -13,13 +13,25 @@ const PI = 'https://www.pokeinvest.io/api';
 
 export const SETTINGS = {
   years: 3, // sets released in the last 3 years
-  bigCards: 120, // the most valuable rare cards (for Cooled off and Good to grade)
-  gemCards: 80, // affordable rare cards (for Hidden gems)
-  gemMaxRaw: 25,
+  bigCards: 100, // the most valuable rare cards (for Cooled off and Good to grade)
+  gemCards: 100, // rare cards within their Hidden gems price limit
+  gemMaxGraded: 300, // at most this many PSA-graded copies
   // Rarity words that count as rare. Matches TCGdex names such as "Special illustration rare",
   // "Illustration rare", "Mega Hyper Rare", "Hyper rare" and "Secret Rare".
   rareWords: ['illustration', 'hyper', 'secret'],
 };
+
+/**
+ * Hidden gems' price limit rises with how rare the card is: illustration rares up to $50, special
+ * illustration rares up to $200, and the rarest (hyper, secret and gold) up to $300.
+ */
+export function gemCap(rarity) {
+  const r = (rarity ?? '').toLowerCase();
+  if (/hyper|secret|gold/.test(r)) return 300;
+  if (/special illustration/.test(r)) return 200;
+  if (/illustration/.test(r)) return 50;
+  return 0;
+}
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -63,7 +75,7 @@ export function choosePool(cards, s = SETTINGS) {
   const taken = new Set(big.map((c) => c.id));
   // Older sets first: their supply has settled, so a low graded count means more there.
   const gems = priced
-    .filter((c) => !taken.has(c.id) && c.price >= 3 && c.price <= s.gemMaxRaw)
+    .filter((c) => !taken.has(c.id) && c.price >= 3 && c.price <= gemCap(c.rarity))
     .sort((a, b) => a.releaseDate.localeCompare(b.releaseDate) || b.price - a.price)
     .slice(0, s.gemCards);
   return [...big, ...gems];
@@ -162,7 +174,8 @@ export function buildLists(cards) {
     .sort((a, b) => b.gap - a.gap)
     .slice(0, 25);
   const gems = cards
-    .filter((c) => c.raw != null && c.raw <= SETTINGS.gemMaxRaw && c.psaTotal != null && c.psaTotal <= 300)
+    .filter((c) => c.raw != null && c.raw >= 3 && c.raw <= gemCap(c.rarity) && c.psaTotal != null && c.psaTotal <= SETTINGS.gemMaxGraded)
+    .map((c) => ({ ...c, cap: gemCap(c.rarity) }))
     .sort((a, b) => a.psaTotal - b.psaTotal || a.raw - b.raw)
     .slice(0, 25);
   return { cooled, grade, gems };

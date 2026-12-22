@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
-import { buildLists, choosePool, recentSets, runMarket, summarizeCard, tcgplayerOf } from '../src/market.mjs';
+import { buildLists, choosePool, gemCap, recentSets, runMarket, summarizeCard, tcgplayerOf } from '../src/market.mjs';
 
 const NOW = Date.parse('2026-12-22T12:00:00Z');
 
@@ -22,11 +22,11 @@ test('TCGplayer id and price from the main printing', () => {
 
 test('pool: valuable rare cards plus affordable older ones', () => {
   const cards = [
-    ...Array.from({ length: 5 }, (_, i) => ({ id: `big${i}`, productId: i + 1, price: 100 + i, releaseDate: '2025-01-01' })),
-    { id: 'gemOld', productId: 50, price: 10, releaseDate: '2024-01-01' },
-    { id: 'gemNew', productId: 51, price: 12, releaseDate: '2026-06-01' },
-    { id: 'tooCheap', productId: 52, price: 1, releaseDate: '2024-01-01' },
-    { id: 'noId', productId: null, price: 80, releaseDate: '2024-01-01' },
+    ...Array.from({ length: 5 }, (_, i) => ({ id: `big${i}`, productId: i + 1, price: 100 + i, releaseDate: '2025-01-01', rarity: 'Special illustration rare' })),
+    { id: 'gemOld', productId: 50, price: 10, releaseDate: '2024-01-01', rarity: 'Illustration rare' },
+    { id: 'gemNew', productId: 51, price: 12, releaseDate: '2026-06-01', rarity: 'Illustration rare' },
+    { id: 'tooCheap', productId: 52, price: 1, releaseDate: '2024-01-01', rarity: 'Illustration rare' },
+    { id: 'noId', productId: null, price: 80, releaseDate: '2024-01-01', rarity: 'Hyper rare' },
   ];
   const ids = choosePool(cards).map((c) => c.id);
   assert.deepEqual(ids.slice(0, 5), ['big4', 'big3', 'big2', 'big1', 'big0']);
@@ -67,6 +67,21 @@ test('the three lists', () => {
   assert.deepEqual(l.grade.map((c) => c.id), ['grade'], 'a card that rarely gets a 10 is left out');
   assert.equal(l.grade[0].gap, 105);
   assert.deepEqual(l.gems.map((c) => c.id), ['gem', 'grade']);
+  const pricey = buildLists([
+    { ...base, id: 'sir180', rarity: 'Special illustration rare', raw: 180, psaTotal: 90, psa10: null, psa10Pop: 20, gemRate: 22, peak: null },
+    { ...base, id: 'ir80', rarity: 'Illustration rare', raw: 80, psaTotal: 50, psa10: null, psa10Pop: 10, gemRate: 20, peak: null },
+    { ...base, id: 'hyper290', rarity: 'Mega Hyper Rare', raw: 290, psaTotal: 120, psa10: null, psa10Pop: 30, gemRate: 25, peak: null },
+    { ...base, id: 'hyper350', rarity: 'Hyper rare', raw: 350, psaTotal: 10, psa10: null, psa10Pop: 2, gemRate: 20, peak: null },
+  ]);
+  assert.deepEqual(pricey.gems.map((c) => c.id), ['sir180', 'hyper290'], 'the price limit rises with rarity');
+});
+
+test('gem price limits by rarity', () => {
+  assert.equal(gemCap('Illustration rare'), 50);
+  assert.equal(gemCap('Special illustration rare'), 200);
+  assert.equal(gemCap('Mega Hyper Rare'), 300);
+  assert.equal(gemCap('Secret Rare'), 300);
+  assert.equal(gemCap('Double rare'), 0);
 });
 
 function fakeFetch() {
