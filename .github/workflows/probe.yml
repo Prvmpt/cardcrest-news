@@ -1,0 +1,15 @@
+name: Probe data shapes (temporary)
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Look at price history shapes
+        env:
+          POKEINVEST_KEY: ${{ secrets.POKEINVEST_KEY }}
+        run: |
+          PID=$(curl -s https://api.tcgdex.net/v2/en/cards/sv08.5-161 | jq -r '[.pricing.tcgplayer[]? | objects | .productId] | map(select(.!=null))[0]')
+          echo "productId $PID"
+          curl -s -H "X-API-Key: $POKEINVEST_KEY" "https://www.pokeinvest.io/api/price-history/$PID" > h.json
+          jq -c 'del(.grades) | to_entries | map({k:.key, v:(.value|tostring|.[0:120])})' h.json
+          jq -c '.grades | to_entries | map({grade:.key, points:(.value|length), first:.value[0], last:.value[-1]})' h.json | head -c 3000
