@@ -29,11 +29,9 @@ saves nothing.
 
 | Source | Read from | Checked Dec 22, 2026 |
 | --- | --- | --- |
-| Pokémon | official news RSS feed, card stories only | robots.txt couldn't be read from outside GitHub, so each run checks it and skips the feed unless it allows us. |
-| Pokémon press site | links on its press release list | robots.txt allows news pages, asks for 10 seconds between requests. Its media terms keep its text and pictures to non-commercial use, so we keep facts only. |
-| ICv2 | RSS feed, Pokémon stories only | robots.txt allows all but `/admin/`; asks AI tools to use pages for reference only, not training. We send Claude the headline and feed summary only and link back. |
+| ICv2 | RSS feed, Pokémon stories only | robots.txt allows all but `/admin/`; asks AI tools to use pages for reference only, not training. We send Claude the headline and feed summary only and link back. Works from GitHub. |
 
-PokéBeach is not used: its site turned the job away on the first run. No store pages are ever read.
+Tried and left out on Dec 22, 2026: PokéBeach turned the job away (HTTP 403), so it's used only with their permission. Pokémon's news feed and press list answered "not found" from GitHub at the addresses we had. No store pages are ever read.
 
 ## Settings
 

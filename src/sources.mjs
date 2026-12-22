@@ -11,30 +11,6 @@
 /** @type {Source[]} */
 export const SOURCES = [
   {
-    // The official Pokémon news feed. robots.txt couldn't be read from outside GitHub on Dec 22, 2026,
-    // so every run checks it first and skips the feed if robots.txt can't be read or says no.
-    // Covers games and anime too, so only card stories are kept.
-    id: 'pokemon-news',
-    name: 'Pokémon',
-    type: 'rss',
-    urls: ['https://www.pokemon.com/us/pokemon-news/rss'],
-    keep: /trading card|\btcg\b|\bcards?\b|expansion|prerelease|championship/i,
-    official: true,
-    home: 'https://www.pokemon.com',
-  },
-  {
-    // robots.txt (checked Dec 22, 2026): news pages allowed, 10 seconds between requests. Its media
-    // terms keep its own text and pictures to non-commercial use, so we take facts only. There is no
-    // feed, so we read the links on its press release list.
-    id: 'pokemon-press',
-    name: 'Pokémon press',
-    type: 'links',
-    urls: ['https://press.pokemon.com/en/releases'],
-    linkPattern: /^https:\/\/press\.pokemon\.com\/en\/(?:releases\/)?(?!releases$|News$)[A-Za-z0-9][A-Za-z0-9-]{8,}$/,
-    official: true,
-    home: 'https://press.pokemon.com',
-  },
-  {
     // robots.txt (checked Dec 22, 2026): all paths but /admin/ allowed; asks AI tools to use pages for
     // reference only, not for training. We send Claude the headline and the feed's short summary only,
     // keep facts, and link every post back. Covers every game, so only Pokémon stories are kept.
@@ -45,5 +21,8 @@ export const SOURCES = [
     keep: /pok[eé]mon/i,
     home: 'https://icv2.com',
   },
-  // PokéBeach is left out: its site turned the job away (HTTP 403) on its first run, Dec 22, 2026.
+  // Left out after the first test runs on Dec 22, 2026:
+  // - PokéBeach turned the job away (HTTP 403). Only with their permission.
+  // - Pokémon's news feed (pokemon.com/us/pokemon-news/rss) and press list (press.pokemon.com/en/releases)
+  //   both answered "not found" (HTTP 404) from GitHub. Add them back once a working address is known.
 ];
