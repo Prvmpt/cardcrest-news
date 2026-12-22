@@ -5,6 +5,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          curl -sI "https://prvmpt.github.io/cardcrest-news/market.json?t=$(date +%s)" | head -20
-          curl -s "https://prvmpt.github.io/cardcrest-news/market.json?t=$(date +%s)" > m.json
-          jq -c '{version, updated, cooled: (.lists.cooled|length), grade: (.lists.grade|length), gems: (.lists.gems|length), forms: [.lists[][] | .form] | group_by(.) | map({(.[0]): length}) | add}' m.json
+          for u in https://prvmpt.github.io/cardcrest-news/ https://prvmpt.github.io/cardcrest-news/market.json https://prvmpt.github.io/cardcrest-news/docs/market.json https://prvmpt.github.io/cardcrest-news/README.md https://prvmpt.github.io/cardcrest-news/docs/index.html; do
+            echo "$u -> $(curl -s -o /dev/null -w '%{http_code}' "$u?t=$(date +%s)")"
+          done
