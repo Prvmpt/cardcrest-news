@@ -5,6 +5,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          for u in https://prvmpt.github.io/cardcrest-news/ https://prvmpt.github.io/cardcrest-news/market.json https://prvmpt.github.io/cardcrest-news/docs/market.json https://prvmpt.github.io/cardcrest-news/README.md https://prvmpt.github.io/cardcrest-news/docs/index.html; do
-            echo "$u -> $(curl -s -o /dev/null -w '%{http_code}' "$u?t=$(date +%s)")"
-          done
+          curl -s "https://prvmpt.github.io/cardcrest-news/docs/market.json?t=$(date +%s)" | jq -c '{version, updated, cooled: (.lists.cooled|length), grade: (.lists.grade|length), gems: (.lists.gems|length), forms: ([.lists[][] | .form] | group_by(.) | map({(.[0]): length}) | add)}'
