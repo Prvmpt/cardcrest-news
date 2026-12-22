@@ -29,11 +29,11 @@ saves nothing.
 
 | Source | Read from | Checked Dec 22, 2026 |
 | --- | --- | --- |
-| PokéBeach | RSS feed | robots.txt allows all paths; asks AI tools to use pages for reference only, not training. We send Claude the headline and feed summary only and link back. |
-| ICv2 | RSS feed, Pokémon stories only | Same as PokéBeach; `/admin/` off limits. |
+| Pokémon | official news RSS feed, card stories only | robots.txt couldn't be read from outside GitHub, so each run checks it and skips the feed unless it allows us. |
 | Pokémon press site | links on its press release list | robots.txt allows news pages, asks for 10 seconds between requests. Its media terms keep its text and pictures to non-commercial use, so we keep facts only. |
+| ICv2 | RSS feed, Pokémon stories only | robots.txt allows all but `/admin/`; asks AI tools to use pages for reference only, not training. We send Claude the headline and feed summary only and link back. |
 
-Pokémon.com news is not used: its robots.txt couldn't be read. No store pages are ever read.
+PokéBeach is not used: its site turned the job away on the first run. No store pages are ever read.
 
 ## Settings
 
