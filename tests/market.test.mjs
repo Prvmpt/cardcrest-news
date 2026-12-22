@@ -36,9 +36,10 @@ test('candidates: valuable rare cards plus gem candidates, older sets first', ()
 
 test('planChecks: listed cards first at one call, then new cards, never past the budget', () => {
   const now = Date.parse('2026-12-22T12:00:00Z');
-  const state = { listed: ['gemNew', 'big0'], cards: { big0: { checked: '2026-12-15T00:00:00Z', historyChecked: true }, gemNew: { checked: '2026-12-15T00:00:00Z' }, big4: { checked: '2026-12-20T00:00:00Z' } } };
+  const saved = { forms: { Raw: { price: 1 } }, peaks: {} };
+  const state = { listed: ['gemNew', 'big0', 'big1'], cards: { big0: { ...saved, checked: '2026-12-15T00:00:00Z', historyChecked: true }, gemNew: { ...saved, checked: '2026-12-15T00:00:00Z' }, big1: { checked: '2026-12-15T00:00:00Z', peak: 90 }, big4: { ...saved, checked: '2026-12-20T00:00:00Z' } } };
   const { plan, calls } = planChecks(poolCards, state, now);
-  assert.deepEqual(plan.slice(0, 2).map((p) => [p.card.id, p.history]), [['gemNew', false], ['big0', false]]);
+  assert.deepEqual(plan.slice(0, 3).map((p) => [p.card.id, p.history]), [['gemNew', false], ['big0', false], ['big1', true]], 'a listed card saved before graded highs gets its history once');
   assert.ok(!plan.some((p) => p.card.id === 'big4'), 'a card checked last week waits its turn');
   assert.ok(plan.some((p) => p.card.id === 'big3' && p.history));
   assert.equal(calls, plan.reduce((n, p) => n + (p.history ? 2 : 1), 0));
@@ -81,7 +82,8 @@ test('the three lists', () => {
   assert.equal(l.cooled[0].downPct, 70);
   assert.deepEqual(l.grade.map((c) => c.id), ['grade'], 'a card that rarely gets a 10 is left out');
   assert.equal(l.grade[0].gap, 105);
-  assert.deepEqual(l.gems.map((c) => c.id), ['gem', 'grade']);
+  assert.deepEqual(l.gems.map((c) => c.id), ['gem', 'grade', 'hardTen']);
+  assert.ok(l.gems.every((c) => c.form === 'Raw' && c.key === `${c.id}|Raw`));
   const pricey = buildLists([
     { ...base, id: 'sir180', rarity: 'Special illustration rare', raw: 180, psaTotal: 90, psa10: null, psa10Pop: 20, gemRate: 22, peak: null },
     { ...base, id: 'ir80', rarity: 'Illustration rare', raw: 80, psaTotal: 50, psa10: null, psa10Pop: 10, gemRate: 20, peak: null },
@@ -154,4 +156,33 @@ test('next week: listed cards are checked again with one call each, stay while t
   const ids = m.lists.cooled.map((c) => c.id);
   assert.ok(!ids.includes('c0'));
   assert.equal(ids.length, 24, 'the other cards still fit and stay');
+});
+
+test('graded copies: summarized per grade, with each grade\'s own high', () => {
+  const p = { ...prices, graded: [{ grader: 'PSA', grade: '10', median_usd: 900, sales: 20 }, { grader: 'CGC', grade: 9.5, median_usd: 140, sales: 3 }] };
+  const h = { grades: { RAW: history.grades.RAW, 'PSA 10': [{ date: '2025-05-01', price_usd: 2400, sales: 4 }, { date: '2026-12-01', price_usd: 900, sales: 20 }] } };
+  const s = summarizeCard(card, p, h, NOW);
+  assert.deepEqual(Object.keys(s.forms), ['Raw', 'PSA 10', 'CGC 9.5']);
+  assert.equal(s.forms['CGC 9.5'].price, 140);
+  assert.deepEqual(s.peaks['PSA 10'], { price: 2400, date: '2025-05-01' });
+  assert.equal(s.peak, 400);
+  // A one-call recheck keeps last time's highs.
+  const again = summarizeCard(card, p, null, NOW, s);
+  assert.deepEqual(again.peaks, s.peaks);
+});
+
+test('graded copies show up on every list', () => {
+  const base = { name: 'x', set: 's', number: '1', image: null, link: null, sales: 10 };
+  const cards = [
+    // Raw held up, but PSA 10s fell from $2,400 to $900.
+    { ...base, id: 'tenFell', rarity: 'Special illustration rare', raw: 380, psa10: 900, psa10Pop: 3000, psaTotal: 9000, gemRate: 33, forms: { Raw: { price: 380 }, 'PSA 10': { price: 900 } }, peaks: { Raw: { price: 400, date: '2025-03-01' }, 'PSA 10': { price: 2400, date: '2025-05-01' } } },
+    // Few PSA 10s exist and one costs $45: a graded gem. A CGC 10 that rarely sells is one too.
+    { ...base, id: 'tenGem', rarity: 'Illustration rare', raw: 60, psa10: 45, psa10Pop: 30, psaTotal: 200, gemRate: 15, forms: { Raw: { price: 60 }, 'PSA 10': { price: 45 }, 'CGC 10': { price: 40, sales: 2 } }, peaks: {} },
+    { ...base, id: 'toGrade', rarity: 'Illustration rare', raw: 30, psa10: 120, psa10Pop: 400, psaTotal: 1200, gemRate: 33, forms: { Raw: { price: 30 }, 'PSA 10': { price: 120 } }, peaks: {} },
+  ];
+  const l = buildLists(cards);
+  assert.deepEqual(l.cooled.map((c) => [c.id, c.form, c.downPct]), [['tenFell', 'PSA 10', 63]]);
+  assert.deepEqual(l.gems.map((c) => [c.id, c.form]), [['tenGem', 'PSA 10'], ['tenGem', 'CGC 10']]);
+  assert.deepEqual(l.grade.map((c) => [c.id, c.form, c.gap]), [['toGrade', 'Raw', 65]]);
+  assert.ok(!('forms' in l.cooled[0]) && !('peaks' in l.cooled[0]));
 });

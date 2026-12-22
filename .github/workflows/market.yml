@@ -7,6 +7,11 @@ on:
   schedule:
     - cron: '41 9 * * 1'
   workflow_dispatch:
+    inputs:
+      calls:
+        description: 'Most PokeInvest calls this run (0 rebuilds the lists from saved numbers)'
+        required: false
+        default: '195'
 
 permissions:
   contents: write
@@ -31,6 +36,7 @@ jobs:
         run: npm run market
         env:
           POKEINVEST_KEY: ${{ secrets.POKEINVEST_KEY }}
+          MARKET_CALLS: ${{ inputs.calls || '195' }}
       - name: Save the lists
         run: |
           git config user.name "CardCrest news desk"
