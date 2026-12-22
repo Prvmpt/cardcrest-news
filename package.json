@@ -1,0 +1,15 @@
+{
+  "name": "cardcrest-news",
+  "private": true,
+  "description": "CardCrest's own card news: reads approved public sources, has Claude write short original posts, and publishes one feed the app reads.",
+  "type": "module",
+  "scripts": {
+    "desk": "node src/run.mjs",
+    "test": "node --test tests/desk.test.mjs"
+  },
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.24.0",
+    "zod": "^4.6.7"
+  }
+}
