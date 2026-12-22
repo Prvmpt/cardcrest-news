@@ -1,5 +1,7 @@
 # CardCrest news desk
 
+Two jobs live here: the news desk (every 2 hours) and the Discover lists (twice a month).
+
 CardCrest's own card news. Every 2 hours a GitHub job reads a few approved public sources, Claude
 sorts the new stories into facts and writes a short post in CardCrest's own words, and the job
 publishes one feed file that the app reads: `docs/feed.json`, served by GitHub Pages.
@@ -52,3 +54,19 @@ npm ci
 npm test          # fake sources and a fake Claude, no network, no cost
 npm run desk      # real sources; spends only if ANTHROPIC_API_KEY is set
 ```
+
+## Discover lists
+
+`src/market.mjs`, run by `.github/workflows/market.yml` on the 1st and 15th of each month, writes
+`docs/market.json` with three lists for the app's Discover tab:
+
+- **Cooled off:** cards whose raw price peaked at $50 or more in the last 2 years and now sell for
+  half that or less.
+- **Good to grade:** cards up to $60 raw with fewer than 500 PSA 10s, a PSA 10 rate of at least 20%,
+  and a PSA 10 price of at least twice raw plus about $25 for grading.
+- **Hidden gems:** illustration rare or rarer cards up to $25 raw with 300 or fewer PSA-graded copies.
+
+Cards: rare cards (illustration, hyper and secret rarities) from printed sets of the last 3 years,
+from TCGdex. The 120 most valuable plus 80 affordable ones are checked, 2 PokeInvest calls each.
+Prices and PSA counts come from PokeInvest and need the `POKEINVEST_KEY` secret. The app must show
+"Prices by PokeInvest" with a link wherever these numbers appear.

@@ -11,7 +11,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: news-desk
+  group: desk-save
   cancel-in-progress: false
 
 jobs:
@@ -40,4 +40,5 @@ jobs:
           if [ -f REVIEW.md ]; then git add REVIEW.md; fi
           if git diff --cached --quiet; then echo "Nothing new."; exit 0; fi
           git commit -m "News update"
+          git pull --rebase
           git push
