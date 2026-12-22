@@ -29,9 +29,14 @@ saves nothing.
 
 | Source | Read from | Checked Dec 22, 2026 |
 | --- | --- | --- |
-| ICv2 | RSS feed, Pokémon stories only | robots.txt allows all but `/admin/`; asks AI tools to use pages for reference only, not training. We send Claude the headline and feed summary only and link back. Works from GitHub. |
+| ICv2 | RSS feed, Pokémon stories only | robots.txt allows it; asks AI tools to use pages for reference only, not training. Its terms bar republishing its articles, so we keep facts only, in our own words, and link back. |
+| PocketMonsters.net | news RSS feed, card stories only | robots.txt allows everything. Its rules bar reposting its content, so facts only, in our own words, with a link back. |
+| My Nintendo News | Pokémon TCG tag feed | robots.txt allows it; no terms of use listed. |
+| Nintendo Insider | Pokémon TCG tag feed | robots.txt allows it; no terms on automated reading or reuse. |
 
-Tried and left out on Dec 22, 2026: PokéBeach turned the job away (HTTP 403), so it's used only with their permission. Pokémon's news feed and press list answered "not found" from GitHub at the addresses we had. No store pages are ever read.
+Every run reads each site's robots.txt first and skips the site if it says no, if it asks AI tools not to use its pages (`ai-input=no`), or if robots.txt can't be read.
+
+Tried and left out: PokéBeach (turned the job away), Pokémon.com news, press.pokemon.com and the Pokémon press room on GamesPress ("not found" from GitHub), CGMagazine (terms forbid automated reading), God is a Geek (robots.txt says no), Star City Games (no Pokémon stories). No store pages are ever read.
 
 ## Settings
 
