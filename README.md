@@ -1,6 +1,6 @@
 # CardCrest news desk
 
-Two jobs live here: the news desk (every 2 hours) and the Discover lists (twice a month).
+Two jobs live here: the news desk (every 2 hours) and the Discover lists (every Monday).
 
 CardCrest's own card news. Every 2 hours a GitHub job reads a few approved public sources, Claude
 sorts the new stories into facts and writes a short post in CardCrest's own words, and the job
@@ -57,8 +57,8 @@ npm run desk      # real sources; spends only if ANTHROPIC_API_KEY is set
 
 ## Discover lists
 
-`src/market.mjs`, run by `.github/workflows/market.yml` on the 1st and 15th of each month, writes
-`docs/market.json` with three lists for the app's Discover tab:
+`src/market.mjs`, run by `.github/workflows/market.yml` every Monday, writes `docs/market.json` with
+three lists for the app's Discover tab:
 
 - **Cooled off:** cards whose raw price peaked at $50 or more in the last 2 years and now sell for
   half that or less.
@@ -69,6 +69,15 @@ npm run desk      # real sources; spends only if ANTHROPIC_API_KEY is set
   secret and gold cards.
 
 Cards: rare cards (illustration, hyper and secret rarities) from printed sets of the last 3 years,
-from TCGdex. The 100 most valuable plus 100 within their Hidden gems price limit are checked, 2 PokeInvest calls each.
+from TCGdex. Each Monday uses at most 195 PokeInvest calls, so five Mondays fit the free key's 1,000
+a month:
+
+1. Every card already on a list is checked again (1 call; its saved high price is reused). It stays
+   while it still fits and leaves when it doesn't.
+2. The rest of the budget checks cards not checked in the last 4 weeks: the most valuable first (2
+   calls, with price history), then Hidden gems candidates (1 call).
+3. Every card's last numbers are kept in `data/market-cards.json`, and the lists use all cards
+   checked in the last 5 weeks.
+
 Prices and PSA counts come from PokeInvest and need the `POKEINVEST_KEY` secret. The app must show
 "Prices by PokeInvest" with a link wherever these numbers appear.

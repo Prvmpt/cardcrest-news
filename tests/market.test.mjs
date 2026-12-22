@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
-import { buildLists, choosePool, gemCap, recentSets, runMarket, summarizeCard, tcgplayerOf } from '../src/market.mjs';
+import { SETTINGS, buildLists, candidates, gemCap, planChecks, recentSets, runMarket, summarizeCard, tcgplayerOf } from '../src/market.mjs';
 
 const NOW = Date.parse('2026-12-22T12:00:00Z');
 
@@ -20,17 +20,32 @@ test('TCGplayer id and price from the main printing', () => {
   assert.equal(tcgplayerOf({}), null);
 });
 
-test('pool: valuable rare cards plus affordable older ones', () => {
-  const cards = [
-    ...Array.from({ length: 5 }, (_, i) => ({ id: `big${i}`, productId: i + 1, price: 100 + i, releaseDate: '2025-01-01', rarity: 'Special illustration rare' })),
-    { id: 'gemOld', productId: 50, price: 10, releaseDate: '2024-01-01', rarity: 'Illustration rare' },
-    { id: 'gemNew', productId: 51, price: 12, releaseDate: '2026-06-01', rarity: 'Illustration rare' },
-    { id: 'tooCheap', productId: 52, price: 1, releaseDate: '2024-01-01', rarity: 'Illustration rare' },
-    { id: 'noId', productId: null, price: 80, releaseDate: '2024-01-01', rarity: 'Hyper rare' },
-  ];
-  const ids = choosePool(cards).map((c) => c.id);
-  assert.deepEqual(ids.slice(0, 5), ['big4', 'big3', 'big2', 'big1', 'big0']);
-  assert.deepEqual(ids.slice(5), ['gemOld', 'gemNew']);
+const poolCards = [
+  ...Array.from({ length: 5 }, (_, i) => ({ id: `big${i}`, productId: i + 1, price: 100 + i, releaseDate: '2025-01-01', rarity: 'Special illustration rare' })),
+  { id: 'gemOld', productId: 50, price: 10, releaseDate: '2024-01-01', rarity: 'Illustration rare' },
+  { id: 'gemNew', productId: 51, price: 12, releaseDate: '2026-06-01', rarity: 'Illustration rare' },
+  { id: 'tooCheap', productId: 52, price: 1, releaseDate: '2024-01-01', rarity: 'Illustration rare' },
+  { id: 'noId', productId: null, price: 80, releaseDate: '2024-01-01', rarity: 'Hyper rare' },
+];
+
+test('candidates: valuable rare cards plus gem candidates, older sets first', () => {
+  const { big, gems } = candidates(poolCards);
+  assert.deepEqual(big.map((c) => c.id), ['big4', 'big3', 'big2', 'big1', 'big0']);
+  assert.deepEqual(gems.map((c) => c.id), ['gemOld', 'gemNew']);
+});
+
+test('planChecks: listed cards first at one call, then new cards, never past the budget', () => {
+  const now = Date.parse('2026-12-22T12:00:00Z');
+  const state = { listed: ['gemNew', 'big0'], cards: { big0: { checked: '2026-12-15T00:00:00Z', historyChecked: true }, gemNew: { checked: '2026-12-15T00:00:00Z' }, big4: { checked: '2026-12-20T00:00:00Z' } } };
+  const { plan, calls } = planChecks(poolCards, state, now);
+  assert.deepEqual(plan.slice(0, 2).map((p) => [p.card.id, p.history]), [['gemNew', false], ['big0', false]]);
+  assert.ok(!plan.some((p) => p.card.id === 'big4'), 'a card checked last week waits its turn');
+  assert.ok(plan.some((p) => p.card.id === 'big3' && p.history));
+  assert.equal(calls, plan.reduce((n, p) => n + (p.history ? 2 : 1), 0));
+  const many = Array.from({ length: 400 }, (_, i) => ({ id: `c${i}`, productId: i + 1, price: 20 + i, releaseDate: '2025-01-01', rarity: 'Special illustration rare' }));
+  const big = planChecks(many, { listed: [], cards: {} }, now);
+  assert.ok(big.calls <= SETTINGS.callsPerRun);
+  assert.ok(5 * SETTINGS.callsPerRun <= 1000, 'five Mondays fit the free key');
 });
 
 const card = { id: 'sv03.5-199', name: 'Charizard ex', number: '199', set: '151', rarity: 'Special illustration rare', image: 'https://assets.tcgdex.net/en/sv/sv03.5/199', price: 300 };
@@ -118,4 +133,25 @@ test('with a key: reads PokeInvest with the key header and saves the lists with 
   assert.equal(m.credit.name, 'PokeInvest');
   assert.equal(m.lists.cooled.length, 25);
   assert.ok(!JSON.stringify(m).includes('test-key'));
+  assert.ok(!('checked' in m.lists.cooled[0]));
+});
+
+test('next week: listed cards are checked again with one call each, stay while they fit, and leave when they stop', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'mk-'));
+  const catalog = Array.from({ length: 25 }, (_, i) => ({ ...card, id: `c${i}`, productId: 1000 + i, price: 50 + i, releaseDate: '2024-01-01' }));
+  await runMarket({ dir, fetchImpl: fakeFetch(), key: 'k', now: NOW, log: () => {}, pause: 0, catalog });
+  // A week later c0 has recovered to $390, so it no longer counts as cooled off.
+  const calls = [];
+  const f = async (url) => {
+    calls.push(url);
+    if (url.includes('/prices/1000')) return Response.json({ ...prices, ungraded: { median_usd: 390, sales: 40 } });
+    if (url.includes('/prices/')) return Response.json(prices);
+    return Response.json(history);
+  };
+  await runMarket({ dir, fetchImpl: f, key: 'k', now: NOW + 7 * 86400000, log: () => {}, pause: 0, catalog });
+  assert.ok(!calls.some((u) => u.includes('price-history')), 'saved price history is reused for listed cards');
+  const m = JSON.parse(await fs.readFile(path.join(dir, 'docs/market.json'), 'utf8'));
+  const ids = m.lists.cooled.map((c) => c.id);
+  assert.ok(!ids.includes('c0'));
+  assert.equal(ids.length, 24, 'the other cards still fit and stay');
 });

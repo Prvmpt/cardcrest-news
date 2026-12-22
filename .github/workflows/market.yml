@@ -1,11 +1,11 @@
-# Builds the Discover lists twice a month (the 1st and 15th) and saves docs/market.json.
-# About 200 cards x 2 PokeInvest calls fits PokeInvest's free key (1,000 calls a month).
+# Builds the Discover lists every Monday and saves docs/market.json and data/market-cards.json.
+# Each run spends at most 195 PokeInvest calls, so five Mondays fit the free key (1,000 calls a month).
 # Without the POKEINVEST_KEY secret it only builds the card list from TCGdex and saves nothing.
 name: Discover lists
 
 on:
   schedule:
-    - cron: '41 9 1,15 * *'
+    - cron: '41 9 * * 1'
   workflow_dispatch:
 
 permissions:
@@ -35,7 +35,7 @@ jobs:
         run: |
           git config user.name "CardCrest news desk"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A docs
+          git add -A docs data
           if git diff --cached --quiet; then echo "Nothing new."; exit 0; fi
           git commit -m "Discover lists update"
           git pull --rebase

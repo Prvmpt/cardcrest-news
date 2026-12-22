@@ -1,7 +1,10 @@
 // The Discover lists for the app: cards that cooled off, cards that are good to grade, and hidden gems.
 // Card list and rarity come free from TCGdex; prices, PSA 10 prices and PSA counts come from PokeInvest
 // (key in POKEINVEST_KEY; "Prices by PokeInvest" must show wherever these numbers appear).
-// Runs twice a month: about 200 cards x 2 PokeInvest calls fits the free key's 1,000 calls a month.
+// Runs every Monday. Each run spends at most 195 PokeInvest calls, so even a five-Monday month stays
+// inside the free key's 1,000 calls. Cards already on a list are checked again every week and stay
+// while they still fit; the rest of the budget checks new cards in rotation, and every card's last
+// numbers are kept in data/market-cards.json, so the lists draw on a month of checks, not one run.
 // Without a key it only builds the card list from TCGdex and saves nothing.
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -13,8 +16,11 @@ const PI = 'https://www.pokeinvest.io/api';
 
 export const SETTINGS = {
   years: 3, // sets released in the last 3 years
-  bigCards: 100, // the most valuable rare cards (for Cooled off and Good to grade)
-  gemCards: 100, // rare cards within their Hidden gems price limit
+  callsPerRun: 195, // 5 Mondays x 195 = 975, under the free key's 1,000 a month
+  bigCards: 150, // the most valuable rare cards, checked in rotation (2 calls: prices + history)
+  gemCards: 300, // rare cards within their Hidden gems price limit, in rotation (1 call: prices)
+  recheckDays: 28, // a card not on a list is checked again after 4 weeks
+  keepDays: 35, // numbers older than 5 weeks don't count toward the lists
   gemMaxGraded: 300, // at most this many PSA-graded copies
   // Rarity words that count as rare. Matches TCGdex names such as "Special illustration rare",
   // "Illustration rare", "Mega Hyper Rare", "Hyper rare" and "Secret Rare".
@@ -68,17 +74,60 @@ export function tcgplayerOf(card) {
   return best;
 }
 
-/** Picks the cards to check: the most valuable rare cards, plus affordable rare ones for Hidden gems. */
-export function choosePool(cards, s = SETTINGS) {
+/** Cards worth checking: the most valuable rare cards, and rare cards within their gem price limit. */
+export function candidates(cards, s = SETTINGS) {
   const priced = cards.filter((c) => c.productId && c.price != null);
-  const big = [...priced].filter((c) => c.price >= 15).sort((a, b) => b.price - a.price).slice(0, s.bigCards);
+  const big = priced.filter((c) => c.price >= 15).sort((a, b) => b.price - a.price).slice(0, s.bigCards);
   const taken = new Set(big.map((c) => c.id));
   // Older sets first: their supply has settled, so a low graded count means more there.
   const gems = priced
     .filter((c) => !taken.has(c.id) && c.price >= 3 && c.price <= gemCap(c.rarity))
     .sort((a, b) => a.releaseDate.localeCompare(b.releaseDate) || b.price - a.price)
     .slice(0, s.gemCards);
-  return [...big, ...gems];
+  return { big, gems };
+}
+
+/**
+ * This run's checks, within the call budget: every card on a list again (1 call), then new or
+ * stale cards in rotation, valuable ones first (2 calls, for their price history) and then gem
+ * candidates (1 call). Returns [{ card, history: boolean }].
+ */
+export function planChecks(cards, state, now, s = SETTINGS) {
+  const byId = new Map(cards.map((c) => [c.id, c]));
+  const { big, gems } = candidates(cards, s);
+  const plan = [];
+  let calls = 0;
+  const done = new Set();
+  const fresh = (id) => {
+    const at = state.cards[id]?.checked;
+    return at && now - Date.parse(at) < s.recheckDays * 86400000;
+  };
+  for (const id of state.listed) {
+    const card = byId.get(id);
+    // A listed card keeps its saved high price, so one call refreshes it.
+    if (!card?.productId || done.has(id) || calls + 1 > s.callsPerRun) continue;
+    plan.push({ card, history: false });
+    calls += 1;
+    done.add(id);
+  }
+  const bigShare = Math.floor((s.callsPerRun - calls) * 0.6);
+  let bigCalls = 0;
+  for (const card of big) {
+    if (done.has(card.id) || fresh(card.id)) continue;
+    if (bigCalls + 2 > bigShare || calls + 2 > s.callsPerRun) break;
+    plan.push({ card, history: true });
+    calls += 2;
+    bigCalls += 2;
+    done.add(card.id);
+  }
+  for (const card of gems) {
+    if (done.has(card.id) || fresh(card.id)) continue;
+    if (calls + 1 > s.callsPerRun) break;
+    plan.push({ card, history: false });
+    calls += 1;
+    done.add(card.id);
+  }
+  return { plan, calls };
 }
 
 /** Builds the TCGdex card list: rare cards from recent sets, with rarity, picture and TCGplayer price. */
@@ -129,7 +178,7 @@ const median = (xs) => {
 const round = (n) => (n == null ? null : Math.round(n * 100) / 100);
 
 /** Turns PokeInvest's answers for one card into the numbers the lists use. */
-export function summarizeCard(card, prices, history, now) {
+export function summarizeCard(card, prices, history, now, previous = null) {
   const raw = prices?.ungraded?.median_usd ?? card.price ?? null;
   const psa10 = (prices?.graded ?? []).find((g) => g.grader === 'PSA' && String(g.grade) === '10')?.median_usd ?? null;
   const pop = prices?.population ?? {};
@@ -140,6 +189,7 @@ export function summarizeCard(card, prices, history, now) {
   const series = (history?.grades?.RAW ?? history?.grades?.Raw ?? []).filter((p) => p.date >= cutoff && (p.sales ?? 0) >= 3 && p.price_usd > 0);
   let peak = null;
   for (const p of series) if (!peak || p.price_usd > peak.price_usd) peak = p;
+  if (!history && previous?.peak != null && previous.peakDate >= cutoff) peak = { price_usd: previous.peak, date: previous.peakDate };
   return {
     id: card.id,
     name: card.name,
@@ -181,42 +231,70 @@ export function buildLists(cards) {
   return { cooled, grade, gems };
 }
 
-/** One full run. Returns the counts; saves docs/market.json only when PokeInvest answered. */
+/** One weekly run. Returns the counts; saves docs/market.json only when PokeInvest answered. */
 export async function runMarket({ dir, fetchImpl = fetch, key = process.env.POKEINVEST_KEY, now = Date.now(), log = console.log, pause = 150, catalog }) {
   const cards = catalog ?? (await buildCatalog({ fetchImpl, now, log, pause }));
-  const pool = choosePool(cards);
-  log(`Checking ${pool.length} cards (${pool.length * 2} PokeInvest calls).`);
+  const stateFile = path.join(dir, 'data/market-cards.json');
+  let state = { cards: {}, listed: [] };
+  try {
+    state = JSON.parse(await fs.readFile(stateFile, 'utf8'));
+  } catch {}
+  const { plan, calls } = planChecks(cards, state, now);
+  log(`Checking ${plan.length} cards this run (${calls} PokeInvest calls; ${state.listed.length} already on a list).`);
   if (!key) {
     log('Dry run: no POKEINVEST_KEY, so PokeInvest was not called and nothing was saved.');
-    return { pool: pool.length, checked: 0, dry: true };
+    return { checked: 0, planned: plan.length, calls, dry: true };
   }
   const headers = { 'X-API-Key': key };
-  const out = [];
-  for (const card of pool) {
+  const iso = new Date(now).toISOString();
+  let checked = 0;
+  for (const { card, history } of plan) {
     try {
       const prices = await getJson(fetchImpl, `${PI}/prices/${card.productId}`, headers);
-      const history = await getJson(fetchImpl, `${PI}/price-history/${card.productId}?grade=RAW`, headers);
-      out.push(summarizeCard(card, prices, history, now));
+      const hist = history ? await getJson(fetchImpl, `${PI}/price-history/${card.productId}?grade=RAW`, headers) : null;
+      const prev = state.cards[card.id];
+      state.cards[card.id] = { ...summarizeCard(card, prices, hist, now, prev), checked: iso, historyChecked: history || !!prev?.historyChecked };
+      checked++;
     } catch (e) {
       if (e.status === 429) {
         log('PokeInvest call limit reached; using what was read so far.');
         break;
       }
       if (e.status === 401) throw new Error('PokeInvest key not accepted (401). Check the POKEINVEST_KEY secret.');
-      if (e.status !== 404) log(`${card.id}: ${e.message}`);
+      if (e.status === 404) state.cards[card.id] = { ...(state.cards[card.id] ?? {}), id: card.id, checked: iso, missing: true };
+      else log(`${card.id}: ${e.message}`);
     }
     await sleep(pause);
   }
-  if (out.length < 20) {
-    log(`Only ${out.length} cards read; keeping the last saved lists.`);
-    return { pool: pool.length, checked: out.length, dry: false, saved: false };
+  // Lists come from every card checked in the last 5 weeks, not only this run.
+  const recent = Object.values(state.cards).filter((c) => !c.missing && c.name && now - Date.parse(c.checked) < SETTINGS.keepDays * 86400000);
+  if (recent.length < 20) {
+    log(`Only ${recent.length} cards have recent numbers; keeping the last saved lists.`);
+    await fs.mkdir(path.dirname(stateFile), { recursive: true });
+    await fs.writeFile(stateFile, JSON.stringify(state, null, 1) + '\n');
+    return { checked, planned: plan.length, calls, dry: false, saved: false };
   }
-  const lists = buildLists(out);
-  const market = { version: 1, updated: new Date(now).toISOString(), credit: { name: 'PokeInvest', url: 'https://www.pokeinvest.io' }, gradingFee: GRADING_FEE, lists };
+  const lists = buildLists(recent);
+  state.listed = [...new Set([...lists.cooled, ...lists.grade, ...lists.gems].map((c) => c.id))];
+  // Forget cards not checked for 3 months, so the file stays small.
+  for (const [id, c] of Object.entries(state.cards)) if (now - Date.parse(c.checked) > 90 * 86400000) delete state.cards[id];
+  const strip = (c) => {
+    const { checked: _c, historyChecked: _h, missing: _m, ...rest } = c;
+    return rest;
+  };
+  const market = {
+    version: 1,
+    updated: iso,
+    credit: { name: 'PokeInvest', url: 'https://www.pokeinvest.io' },
+    gradingFee: GRADING_FEE,
+    lists: { cooled: lists.cooled.map(strip), grade: lists.grade.map(strip), gems: lists.gems.map(strip) },
+  };
   await fs.mkdir(path.join(dir, 'docs'), { recursive: true });
+  await fs.mkdir(path.dirname(stateFile), { recursive: true });
   await fs.writeFile(path.join(dir, 'docs/market.json'), JSON.stringify(market, null, 2) + '\n');
-  log(`Saved: ${lists.cooled.length} cooled off, ${lists.grade.length} good to grade, ${lists.gems.length} hidden gems.`);
-  return { pool: pool.length, checked: out.length, dry: false, saved: true };
+  await fs.writeFile(stateFile, JSON.stringify(state, null, 1) + '\n');
+  log(`Saved: ${lists.cooled.length} cooled off, ${lists.grade.length} good to grade, ${lists.gems.length} hidden gems (${recent.length} cards with recent numbers).`);
+  return { checked, planned: plan.length, calls, dry: false, saved: true };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
