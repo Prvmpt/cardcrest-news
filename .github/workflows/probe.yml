@@ -1,0 +1,10 @@
+name: Probe live Discover file (temporary)
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -sI "https://prvmpt.github.io/cardcrest-news/market.json?t=$(date +%s)" | head -20
+          curl -s "https://prvmpt.github.io/cardcrest-news/market.json?t=$(date +%s)" > m.json
+          jq -c '{version, updated, cooled: (.lists.cooled|length), grade: (.lists.grade|length), gems: (.lists.gems|length), forms: [.lists[][] | .form] | group_by(.) | map({(.[0]): length}) | add}' m.json
