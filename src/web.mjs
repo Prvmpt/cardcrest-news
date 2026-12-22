@@ -32,12 +32,17 @@ export function parseRobots(text) {
     else if (key === 'allow' && value) cur.allow.push(value);
     else if (key === 'crawl-delay') cur.delay = Math.max(cur.delay, Number(value) || 0);
   }
+  // Content signals (Cloudflare's robots.txt extension): ai-input=no means "don't feed our pages to AI
+  // to answer or summarize", which is what this job does, so we treat it as a no.
+  const signals = [...text.matchAll(/^\s*content-signal\s*:\s*(.+)$/gim)].map((m) => m[1].toLowerCase());
+  const noAi = signals.some((v) => /\bai-input\s*=\s*no\b/.test(v));
   const ours = groups.filter((g) => g.agents.some((a) => a !== '*' && AGENT_TOKEN.includes(a)));
   const pick = ours.length ? ours : groups.filter((g) => g.agents.includes('*'));
   return {
     disallow: pick.flatMap((g) => g.disallow),
     allow: pick.flatMap((g) => g.allow),
     delay: Math.max(0, ...pick.map((g) => g.delay)),
+    noAi,
   };
 }
 
@@ -46,6 +51,7 @@ const toRegex = (rule) =>
 
 /** True when robots rules let us read this path. The longest matching rule wins; Allow wins ties. */
 export function robotsAllows(rules, path) {
+  if (rules.noAi) return false;
   let best = { len: -1, allow: true };
   for (const r of rules.disallow) if (toRegex(r).test(path) && r.length > best.len) best = { len: r.length, allow: false };
   for (const r of rules.allow) if (toRegex(r).test(path) && r.length >= best.len) best = { len: r.length, allow: true };
@@ -79,7 +85,7 @@ export async function robotsFor(fetchImpl, url) {
   try {
     return parseRobots(await getText(fetchImpl, `${u.origin}/robots.txt`, 'text/plain'));
   } catch (e) {
-    if (e.status === 404 || e.status === 410) return { disallow: [], allow: [], delay: 0 };
+    if (e.status === 404 || e.status === 410) return { disallow: [], allow: [], delay: 0, noAi: false };
     throw new Error(`couldn't read robots.txt for ${u.host}: ${e.message}`);
   }
 }

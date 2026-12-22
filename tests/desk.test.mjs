@@ -206,3 +206,10 @@ test('a later date change updates the post and marks it changed', async () => {
   assert.equal(p.changed, true);
   assert.match(p.summary, /moved from Jan 22/);
 });
+
+test('a site that asks AI tools not to use its pages is skipped', () => {
+  const r = parseRobots('User-agent: *\nContent-Signal: search=yes, ai-input=no, ai-train=no\nAllow: /\n');
+  assert.ok(!robotsAllows(r, '/feed'));
+  const ok = parseRobots('User-agent: *\nContent-Signal: search=yes,ai-train=no,use=reference\nAllow: /\n');
+  assert.ok(robotsAllows(ok, '/feed'));
+});
