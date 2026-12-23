@@ -62,3 +62,24 @@ test('ex cards and gold stars get their own buckets in the EX era', () => {
   assert.equal(bucketOf({ name: 'Mew', rarity: 'Rare', localId: '111', variants: { holo: true } }, set, 'ex'), 'Secret Rare');
   assert.equal(bucketOf({ name: 'Gyarados ex', rarity: 'Rare', localId: '98', variants: { holo: true } }, set, 'ex'), 'Pokémon ex');
 });
+
+test('pack sizes match the real product, code cards aside', () => {
+  const size = (id) => packFile(load(id), load(id).cards, load('sm1').cards.filter((c) => c.category === 'Energy' && c.rarity === 'Common' && c.image)).size;
+  assert.equal(size('base1'), 11); // 2 energy, 5 commons, 3 uncommons, 1 rare
+  assert.equal(size('base2'), 11);
+  assert.equal(size('neo1'), 11);
+  assert.equal(size('ecard1'), 9);
+  assert.equal(size('ex1'), 9);
+  assert.equal(size('dp1'), 10);
+  assert.equal(size('xy1'), 10);
+  assert.equal(size('sm1'), 11); // 10 cards plus a basic Energy
+  assert.equal(size('swsh7'), 11);
+  assert.equal(size('sv03.5'), 11);
+  assert.equal(size('me01'), 11);
+  assert.equal(size('cel25'), 4);
+  assert.equal(size('30th'), 6); // 5 foil cards (one Pikachu) plus a foil Energy
+  const p30 = packFile(load('30th'), load('30th').cards);
+  assert.ok(p30.slots.some((s) => s.opts.length === 1 && s.opts[0][0] === 'Pikachu Rare'));
+  const sv = packFile(load('sv08'), load('sv08').cards);
+  assert.equal(sv.slots[0].kind, 'energy');
+});

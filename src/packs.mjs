@@ -46,6 +46,14 @@ const SUBSETS = {
 
 const BASIC_ENERGY = /^(Basic )?(Grass|Fire|Water|Lightning|Psychic|Fighting|Darkness|Metal|Fairy) Energy$/;
 
+// From Sun & Moon on, every pack also has one basic Energy card (Bulbapedia, booster pack page).
+// TCGdex has pictures for Sun & Moon's energies (in its base set) but not for later eras', so those
+// packs get plain energy cards the app draws itself. The code card for the online game is left out.
+const ENERGY_TYPES = ['Grass', 'Fire', 'Water', 'Lightning', 'Psychic', 'Fighting', 'Darkness', 'Metal'];
+const ERA_ENERGY = new Set(['sm', 'swsh', 'sv', 'me']);
+export const plainEnergies = (era) =>
+  ENERGY_TYPES.map((t) => ({ id: `energy-${era}-${t.toLowerCase()}`, localId: '', name: `Basic ${t} Energy`, image: null, rarity: 'Common', category: 'Energy', variants: { normal: true } }));
+
 /** Which era's pack layout and odds a set uses. */
 export function eraOf(set) {
   const s = set.serie;
@@ -231,7 +239,7 @@ export function buildRecipe(set, cards) {
   // The ordinary rare: holo about a third of the time where the set has separate holo rares.
   const plainRare = has('Holo Rare') && has('Rare') ? [['Rare', 1 - (odds.holo ?? 1 / 3)], ['Holo Rare', odds.holo ?? 1 / 3]] : has('Rare') ? [['Rare', 1]] : [['Holo Rare', 1]];
   if (!has('Rare') && !has('Holo Rare')) return null;
-  const rareSlot = { kind: 'rare', opts: slotFrom(rareHits, plainRare) };
+  let rareSlot = { kind: 'rare', opts: slotFrom(rareHits, plainRare) };
   const reverse = (hitTable) => ({ kind: 'reverse', foil: 'reverse', opts: slotFrom(hits(hitTable), [['Reverse', 1]]) });
 
   const slots = [];
@@ -253,9 +261,17 @@ export function buildRecipe(set, cards) {
     add('uncommon', 'Uncommon', 2);
     slots.push(reverse(odds.alt));
   } else if (layout === 'mid') {
+    if (ERA_ENERGY.has(odds.era) && has('Energy')) add('energy', 'Energy', 1);
     add('common', 'Common', 5);
     add('uncommon', 'Uncommon', 3);
     slots.push(reverse(odds.alt));
+  } else if (layout === 'small' && has('Pikachu Rare')) {
+    // 30th Celebration: 5 foil cards, one of them a Pikachu card, plus a foil Energy (TCGplayer quick facts).
+    if (has('Energy')) add('energy', 'Energy', 1);
+    add('common', has('Common') ? 'Common' : 'Rare', 3);
+    slots.push({ kind: 'rare', opts: [['Pikachu Rare', 1]] });
+    const others = [...rareHits, ...hits(odds.alt)].filter(([b]) => b !== 'Pikachu Rare');
+    rareSlot = { kind: 'rare', opts: slotFrom(others, plainRare) };
   } else if (layout === 'small') {
     const big = cards.length > 100;
     const fill = has('Common') ? 'Common' : has('Rare') ? 'Rare' : 'Holo Rare';
@@ -263,6 +279,7 @@ export function buildRecipe(set, cards) {
     if (big) slots.push(reverse(odds.alt));
     else if (has('Holo Rare') || has('Rare')) slots.push({ kind: 'rare', opts: slotFrom(hits(odds.alt), plainRare) });
   } else if (layout === 'sv') {
+    if (has('Energy')) add('energy', 'Energy', 1);
     add('common', 'Common', 4);
     add('uncommon', 'Uncommon', 3);
     slots.push(reverse(odds.rev1));
@@ -340,8 +357,11 @@ export function withPictures(cards) {
 }
 
 /** The file the app reads for one set. Cards are [id, number, name, picture] to keep it small. */
-export function packFile(set, cards) {
-  const pics = withPictures(cards);
+export function packFile(set, cards, energyPool = null) {
+  const era = eraOf(set);
+  const ownEnergy = cards.some((c) => c.category === 'Energy' && c.rarity === 'Common' && BASIC_ENERGY.test(c.name));
+  const extra = ERA_ENERGY.has(era) && !ownEnergy ? (era === 'sm' && energyPool?.length ? energyPool : plainEnergies(era)) : [];
+  const pics = withPictures([...cards, ...extra]);
   const recipe = buildRecipe(set, pics);
   if (!recipe) return null;
   const firstEd = recipe.era === 'wotc' && !['base4'].includes(set.id) && cards.some((c) => c.variants?.firstEdition);
@@ -426,11 +446,13 @@ export async function run({ refreshDays = 120 } = {}) {
     const tag = /tg$/.test(sub) ? 'tg' : /gg$/.test(sub) ? 'gg' : null;
     m.cards = [...m.cards, ...s.cards.map((c) => ({ ...c, subset: tag }))];
   }
+  // Sun & Moon packs' basic Energy: the base set's own energies, which TCGdex has pictures for.
+  const smEnergy = (all.get('sm1')?.cards ?? []).filter((c) => c.category === 'Energy' && c.rarity === 'Common' && BASIC_ENERGY.test(c.name) && c.image);
   await fs.mkdir(OUT, { recursive: true });
   const index = [];
   const left = [];
   for (const s of [...all.values()].sort((a, b) => (a.releaseDate ?? '').localeCompare(b.releaseDate ?? ''))) {
-    const f = packFile(s, s.cards);
+    const f = packFile(s, s.cards, smEnergy);
     if (!f) {
       left.push(`${s.id} ${s.name}`);
       continue;
