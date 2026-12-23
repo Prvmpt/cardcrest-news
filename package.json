@@ -6,7 +6,8 @@
   "scripts": {
     "desk": "node src/run.mjs",
     "market": "node src/market.mjs",
-    "test": "node --test tests/desk.test.mjs tests/market.test.mjs"
+    "packs": "node src/packs.mjs",
+    "test": "node --test tests/desk.test.mjs tests/market.test.mjs tests/packs.test.mjs"
   },
   "engines": {
     "node": ">=22"

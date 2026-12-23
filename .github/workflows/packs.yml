@@ -1,0 +1,40 @@
+# Builds the pack recipes for Foilz's free pack rips every Tuesday: docs/packs/index.json and one file per set.
+# Card lists come from TCGdex (free, no key). Only new sets and sets from the last 120 days are fetched again;
+# the rest come from data/pack-cards.
+name: Pack recipes
+
+on:
+  schedule:
+    - cron: '23 10 * * 2'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desk-save
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Build the pack recipes
+        run: npm run packs
+      - name: Save the recipes
+        run: |
+          git config user.name "Foilz news desk"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A docs/packs data/pack-cards
+          if git diff --cached --quiet; then echo "Nothing new."; exit 0; fi
+          git commit -m "Pack recipes update"
+          git pull --rebase
+          git push

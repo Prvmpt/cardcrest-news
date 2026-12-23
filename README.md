@@ -1,6 +1,6 @@
 # Foilz news desk
 
-Two jobs live here: the news desk (every 2 hours) and the Discover lists (every Monday).
+Three jobs live here: the news desk (every 2 hours), the Discover lists (every Monday) and the pack recipes for free pack rips (every Tuesday, `src/packs.mjs`, files in `docs/packs/`).
 
 Foilz's own card news. Every 2 hours a GitHub job reads a few approved public sources, Claude
 sorts the new stories into facts and writes a short post in Foilz's own words, and the job
