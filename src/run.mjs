@@ -10,6 +10,7 @@ import { getText, robotsAllows, robotsFor } from './web.mjs';
 import { parseFeed, parseLinks } from './feeds.mjs';
 import { copiesSource, dateInText, plainSummary, sameProduct, whenText } from './checks.mjs';
 import { sortStories, writeSummary } from './claude.mjs';
+import { retailerOf } from './drawings.mjs';
 
 const MAX_NEW_STORIES = 40; // per run, so one busy day can't run up a bill
 const MAX_WRITES = 40;
@@ -98,6 +99,20 @@ export function cleanFacts(f, story) {
   return { kind: f.kind, product, date, region: f.region || null };
 }
 
+/**
+ * A drawing from a story, kept only when the store is one we list and the story itself names the
+ * closing date. The app builds its own words from these facts; the story's text is never kept.
+ */
+export function drawingFacts(f, story) {
+  if (!f.relevant || f.region) return null;
+  const product = f.product?.replace(/["“”]/g, '').trim();
+  if (!product || product.length > 100 || !retailerOf(f.retailer)) return null;
+  const text = `${story.title} ${story.snippet}`;
+  const backed = (t) => t && dateInText(t.slice(0, 10), text, story.date ?? story.firstSeen);
+  if (!backed(f.closes)) return null;
+  return { retailer: f.retailer, product, opens: backed(f.opens) ? f.opens : null, closes: f.closes, story: { name: story.source, link: story.link } };
+}
+
 /** A post's summary must not copy the source or name a month other than its date's (or, for a change, its old date's). */
 export function summaryOk(summary, post, sourceText, previousDate = null) {
   if (copiesSource(summary, sourceText)) return false;
@@ -146,10 +161,17 @@ export async function runDesk({ dir, fetchImpl = fetch, client = null, now = Dat
   stories = stories.slice(0, MAX_NEW_STORIES);
 
   const facts = stories.length ? await sortStories(client, stories) : [];
+  const drawingsFile = path.join(dir, 'data/drawings-found.json');
+  const drawings = await readJson(drawingsFile, []);
   let written = 0;
   for (const f of facts) {
     const story = stories[f.index];
     seen[story.id] = { at: iso, source: story.sourceId };
+    if (f.kind === 'drawing') {
+      const d = drawingFacts(f, story);
+      if (d) drawings.push(d);
+      continue;
+    }
     const clean = cleanFacts(f, story);
     if (!clean) continue;
     const sourceText = `${story.title} ${story.snippet}`;
@@ -190,6 +212,7 @@ export async function runDesk({ dir, fetchImpl = fetch, client = null, now = Dat
   posts.sort((a, b) => b.updated.localeCompare(a.updated));
   posts.splice(400);
 
+  await writeJson(drawingsFile, drawings);
   await writeJson(seenFile, seen);
   await writeJson(postsFile, posts);
   await writeJson(path.join(dir, 'docs/feed.json'), feedOf(posts, iso));

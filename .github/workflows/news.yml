@@ -32,6 +32,8 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           SORT_MODEL: ${{ vars.SORT_MODEL }}
           WRITE_MODEL: ${{ vars.WRITE_MODEL }}
+      - name: List open drawings
+        run: npm run drawings
       - name: Save the feed
         run: |
           git config user.name "Foilz news desk"

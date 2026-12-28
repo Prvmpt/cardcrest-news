@@ -81,3 +81,12 @@ a month:
 
 Prices and PSA counts come from PokeInvest and need the `POKEINVEST_KEY` secret. The app must show
 "Prices by PokeInvest" with a link wherever these numbers appear.
+
+## Drawing alerts
+
+`npm run drawings` (part of the news job) writes `docs/drawings.json`: open store drawings for Pokémon cards, from two lists.
+
+- `data/drawings-manual.json`: drawings added by hand. Each entry: `retailer` (Walmart, GameStop, Target, Best Buy or Pokémon Center), `product`, `closes` (`YYYY-MM-DD`, or a time like `2027-01-03T18:00-08:00`), and optionally `opens` and `url` (only an https address on that store's own site is used).
+- `data/drawings-found.json`: drawings the news desk found in its stories, kept only when the story itself names the store and the closing date.
+
+Store sites are never read. Foilz never enters a drawing for anyone; the app's Enter button opens the store's own page.
