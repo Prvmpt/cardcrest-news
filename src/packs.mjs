@@ -248,7 +248,14 @@ export function buildRecipe(set, cards) {
   };
   const layout = small ? 'small' : odds.layout;
   if (layout === 'wotc') {
-    const energy = has('Energy') ? 2 : 0;
+    // Only Base Set and Base Set 2 had a basic Energy sheet with 2 energies in every pack. In the other
+    // Wizards sets the basic energies were printed among the commons, so they join the common pool.
+    const energySheet = ['base1', 'base4'].includes(set.id);
+    if (!energySheet && has('Energy')) {
+      buckets.Common = [...buckets.Common, ...buckets.Energy];
+      delete buckets.Energy;
+    }
+    const energy = energySheet && has('Energy') ? 2 : 0;
     add('energy', 'Energy', energy);
     add('common', 'Common', 7 - energy);
     add('uncommon', 'Uncommon', 3);

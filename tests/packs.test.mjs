@@ -83,3 +83,14 @@ test('pack sizes match the real product, code cards aside', () => {
   const sv = packFile(load('sv08'), load('sv08').cards);
   assert.equal(sv.slots[0].kind, 'energy');
 });
+
+test('only Base Set and Base Set 2 have 2 energy slots; other Wizards sets mix energies into the commons', () => {
+  const gym = buildRecipe(load('gym1'), load('gym1').cards);
+  assert.equal(gym.slots.filter((s) => s.kind === 'energy').length, 0);
+  assert.equal(gym.slots.filter((s) => s.kind === 'common').length, 7);
+  assert.equal(gym.size, 11);
+  const neo = buildRecipe(load('neo1'), load('neo1').cards);
+  assert.equal(neo.slots.filter((s) => s.kind === 'energy').length, 0);
+  const b2 = buildRecipe(load('base4'), load('base4').cards);
+  assert.equal(b2.slots.filter((s) => s.kind === 'energy').length, 2);
+});
